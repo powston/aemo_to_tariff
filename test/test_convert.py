@@ -116,7 +116,7 @@ class TestTariffConversions(unittest.TestCase):
         before = datetime.strptime('2025-09-01 12:00+10:00', '%Y-%m-%d %H:%M%z')
         after = datetime.strptime('2026-09-01 12:00+10:00', '%Y-%m-%d %H:%M%z')
         # 2025–26
-        self.assertAlmostEqual(get_daily_fee('Energex', '3900', interval_time=before), 55.6, 3)
+        self.assertAlmostEqual(get_daily_fee('Energex', '3900', interval_time=before), 32.3, 3)
         self.assertAlmostEqual(get_daily_fee('Energex', '7200', interval_time=before), 754.4, 3)
         # 2026–27
         self.assertAlmostEqual(get_daily_fee('Energex', '3900', interval_time=after), 45.1, 3)

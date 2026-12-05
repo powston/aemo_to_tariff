@@ -66,11 +66,13 @@ def battery_tariffs(customer_type: str):
 
 
 daily_fees_2025_26 = {
-    '8400': 0.556,
-    '3900': 0.556,
+    # Fixed charges in $/day from the AER 2025-26 consolidated stakeholder
+    # report. 3700, 3600, 6000, 6600 and 8100 are legacy codes not in that report.
+    '8400': 0.694,  # Residential Flat
+    '3900': 0.323,  # Residential TOU Demand & Energy
     '3700': 0.556,
-    '6900': 0.556,
-    '8500': 0.739,
+    '6900': 0.518,  # Residential Time of Use Energy
+    '8500': 0.929,  # Small Business Flat
     '3600': 0.739,
     '3800': 0.702,  # Small Business TOU Demand & Energy (AER 2025-26)
     '6000': {
@@ -89,10 +91,10 @@ daily_fees_2025_26 = {
         'band5': 1.950
     },
     '6600': 5.273,
-    '6700': 5.273,
+    '6700': 7.603,  # Large Business Energy
     '7200': 7.544,  # LV Demand Time-of-Use (AER 2025-26 consolidated stakeholder report)
     '8100': 37.740,
-    '8300': 5.273,
+    '8300': 7.603,  # Demand Small
     '94300': 7.544,  # Large TOU Energy (AER 2025-26 consolidated stakeholder report)
     '94000': 7.544,  # Large Dynamic Flex Storage (AER 2025-26 consolidated stakeholder report)
 }
