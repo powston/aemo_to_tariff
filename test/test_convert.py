@@ -34,16 +34,16 @@ class TestTariffConversions(unittest.TestCase):
         interval_time = datetime.strptime('2024-07-05 14:00+10:00', '%Y-%m-%d %H:%M%z')
         self.assertAlmostEqual(spot_to_tariff(interval_time, 'Energex', '6900', 200, 1.05, 1.01), 22.0602, 2)
 
-        # Demand estimate (2025–26: 3900 peak demand = 5.127 $/kW)
+        # Demand estimate (2025–26: 3900 peak demand = 7.000 $/kW per AER)
         interval_time = datetime.strptime('2024-07-05 18:00+10:00', '%Y-%m-%d %H:%M%z')
         self.assertAlmostEqual(estimate_demand_fee(interval_time, 'Energex', '6900', 5.5), 0.0, 2)
-        self.assertAlmostEqual(estimate_demand_fee(interval_time, 'Energex', '3950', 5.5), 28.1985, 2)
+        self.assertAlmostEqual(estimate_demand_fee(interval_time, 'Energex', '3950', 5.5), 38.5, 2)
 
     def test_energex_tariff_6900_2026_27(self):
         # Post-transition: Day rate drops 0.476 → 0.434, Evening 19.367 → 19.533
         interval_time = datetime.strptime('2026-07-05 14:00+10:00', '%Y-%m-%d %H:%M%z')
         self.assertAlmostEqual(spot_to_tariff(interval_time, 'Energex', '6900', 100, 1, 1), 10.6314, 2)
-        # Demand for 3950 jumps from 5.127 to 7.0 $/kW
+        # 3950 demand stays at 7.0 $/kW (AER 2025-26 and 2026-27)
         interval_time = datetime.strptime('2026-07-05 18:00+10:00', '%Y-%m-%d %H:%M%z')
         self.assertAlmostEqual(estimate_demand_fee(interval_time, 'Energex', '3950', 5.5), 38.5, 2)
 
@@ -131,7 +131,7 @@ class TestTariffConversions(unittest.TestCase):
         tz = ZoneInfo('Australia/Brisbane')
         fy26, fy27 = datetime(2026, 3, 1, tzinfo=tz), datetime(2026, 8, 1, tzinfo=tz)
         self.assertAlmostEqual(calculate_demand_fee('Energex', '3700', 5.5, 31, interval_time=fy26), 51.1386, 2)
-        self.assertAlmostEqual(calculate_demand_fee('Energex', '3900', 5.5, 31, interval_time=fy26), 29.13845, 2)
+        self.assertAlmostEqual(calculate_demand_fee('Energex', '3900', 5.5, 31, interval_time=fy26), 39.78333, 2)
         self.assertAlmostEqual(calculate_demand_fee('Energex', '3700', 5.5, 31, interval_time=fy27), 51.1386, 2)
         self.assertAlmostEqual(calculate_demand_fee('Energex', '3900', 5.5, 31, interval_time=fy27), 39.78333, 2)
 
