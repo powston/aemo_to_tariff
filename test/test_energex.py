@@ -28,7 +28,20 @@ class TestEnergex(unittest.TestCase):
 
     def test_get_daily_fee_2025_26(self):
         interval_time = datetime(2025, 9, 1, 12, 0, tzinfo=BRISBANE)
-        self.assertAlmostEqual(energex.get_daily_fee('6900', 20000, interval_time=interval_time), 55.6, 3)
+        self.assertAlmostEqual(energex.get_daily_fee('6900', 20000, interval_time=interval_time), 51.8, 3)
+
+    def test_daily_fees_2025_26_match_aer(self):
+        # Fixed charges ($/day) from the AER 2025-26 consolidated stakeholder
+        # report, Tariff schedule; get_daily_fee returns cents/day.
+        interval_time = datetime(2025, 9, 1, 12, 0, tzinfo=BRISBANE)
+        aer = {'8400': 0.694, '6900': 0.518, '3900': 0.323, '8500': 0.929,
+               '6800': 0.977, '3800': 0.702, '8300': 7.603, '7200': 7.544,
+               '6700': 7.603, '94300': 7.544, '94000': 7.544}
+        for code, fee in aer.items():
+            with self.subTest(code=code):
+                self.assertAlmostEqual(
+                    energex.get_daily_fee(code, annual_usage=10000, interval_time=interval_time),
+                    fee * 100, places=3)
 
     def test_get_daily_fee_2026_27(self):
         interval_time = datetime(2026, 9, 1, 12, 0, tzinfo=BRISBANE)
