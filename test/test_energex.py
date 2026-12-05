@@ -327,9 +327,9 @@ class TestTwoWayTariff(unittest.TestCase):
 
 class TestSmallBusinessTouWindows(unittest.TestCase):
     # Energex 2025-30 TSS (amended May 2026, Table 3 / "Business Tariffs"):
-    # business ToU tariffs 6800 and 3800 use the 7200 windows -- Off-Peak
+    # business ToU tariffs 6800, 3800 and 7200 share these windows -- Off-Peak
     # 11:00-13:00 every day, Peak 17:00-20:00 weekdays only, Shoulder all
-    # other times. 3800 demand is the highest 30-min kW in weekday 17:00-20:00.
+    # other times. 3800 and 7200 peak demand is measured in weekday 17:00-20:00.
     # convert() shifts intervals back 5 minutes, so HH:05 lands in HH:00.
     WEEKDAY_2025 = (2025, 8, 15)   # Friday
     WEEKEND_2025 = (2025, 8, 16)   # Saturday
@@ -341,6 +341,8 @@ class TestSmallBusinessTouWindows(unittest.TestCase):
         ('6800', 2025): (19.219, 4.356, 14.097),
         ('6800', 2026): (26.318, 1.627, 7.695),
         ('3800', 2026): (2.318, 1.627, 8.220),
+        ('7200', 2025): (0.01736, 0.00476, 0.02611),
+        ('7200', 2026): (1.876, 1.627, 2.947),
     }
 
     def _price(self, code, ymd, hour):
@@ -374,6 +376,22 @@ class TestSmallBusinessTouWindows(unittest.TestCase):
     def test_3800_2026_27(self):
         self._check('3800', 2026, self.WEEKDAY_2026, self.WEEKEND_2026)
 
+    def test_7200_2025_26(self):
+        self._check('7200', 2025, self.WEEKDAY_2025, self.WEEKEND_2025)
+
+    def test_7200_2026_27(self):
+        self._check('7200', 2026, self.WEEKDAY_2026, self.WEEKEND_2026)
+
+    def test_7200_demand_weekend_evening_is_shoulder(self):
+        for weekday, weekend, peak, shoulder in ((self.WEEKDAY_2025, self.WEEKEND_2025, 13.427, 3.000),
+                                                 (self.WEEKDAY_2026, self.WEEKEND_2026, 13.913, 3.672)):
+            cases = [(weekday, 18, peak), (weekend, 18, shoulder),
+                     (weekday, 12, 0.0), (weekend, 12, 0.0), (weekday, 14, shoulder)]
+            for ymd, hour, expected in cases:
+                dt = datetime(*ymd, hour, 0, tzinfo=BRISBANE)
+                with self.subTest(day=ymd, hour=hour):
+                    self.assertAlmostEqual(energex.estimate_demand_fee(dt, '7200', 1.0), expected, places=6)
+
     def test_3800_2025_26_energy_is_flat(self):
         # 2025-26 3800 energy is a single anytime rate, so windows don't matter.
         for ymd in (self.WEEKDAY_2025, self.WEEKEND_2025):
@@ -385,7 +403,9 @@ class TestSmallBusinessTouWindows(unittest.TestCase):
     def test_get_periods_weekday_vs_weekend(self):
         for code, ymd_wd, ymd_we in (('6800', self.WEEKDAY_2025, self.WEEKEND_2025),
                                      ('6800', self.WEEKDAY_2026, self.WEEKEND_2026),
-                                     ('3800', self.WEEKDAY_2026, self.WEEKEND_2026)):
+                                     ('3800', self.WEEKDAY_2026, self.WEEKEND_2026),
+                                     ('7200', self.WEEKDAY_2025, self.WEEKEND_2025),
+                                     ('7200', self.WEEKDAY_2026, self.WEEKEND_2026)):
             wd = energex.get_periods(code, datetime(*ymd_wd, 12, tzinfo=BRISBANE))
             we = energex.get_periods(code, datetime(*ymd_we, 12, tzinfo=BRISBANE))
             with self.subTest(code=code, year=ymd_wd[0]):
