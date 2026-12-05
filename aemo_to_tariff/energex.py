@@ -242,18 +242,19 @@ tariffs_2025_26 = {
         'name': 'LV Demand Time-of-Use',
         # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
         # Shoulder all other times (Energex 2025-30 TSS); weekends use
-        # 'periods_weekend'.
+        # 'periods_weekend'. AER 2025-26 report (ex-GST): peak 1.736,
+        # off-peak 0.476, shoulder 2.611 c/kWh.
         'periods': [
-            ('Off-Peak', time(11, 0), time(13, 0), 0.00476),
-            ('Peak', time(17, 0), time(20, 0), 0.01736),
-            ('Shoulder', time(13, 0), time(17, 0), 0.02611),
-            ('Shoulder', time(20, 0), time(11, 0), 0.02611),
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Peak', time(17, 0), time(20, 0), 1.736),
+            ('Shoulder', time(13, 0), time(17, 0), 2.611),
+            ('Shoulder', time(20, 0), time(11, 0), 2.611),
         ],
         'periods_weekend': [
-            ('Off-Peak', time(11, 0), time(13, 0), 0.00476),
-            ('Shoulder', time(13, 0), time(11, 0), 0.02611),
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Shoulder', time(13, 0), time(11, 0), 2.611),
         ],
-        'rate': 2.484
+        'rate': 2.611
     },
     '8100': {
         'name': 'Demand Large',
