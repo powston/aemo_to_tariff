@@ -133,19 +133,23 @@ daily_fees_2026_27 = {
 
 
 tariffs_2025_26 = {
+    # Network energy rates in c/kWh ex-GST; current codes are checked against the
+    # AER 2025-26 consolidated stakeholder report (Tariff schedule).
     '8400': {
         'name': 'Residential Flat',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 9.648)
+            ('Anytime', time(0, 0), time(23, 59), 8.918)
         ],
-        'rate': 9.648
+        'rate': 8.918
     },
     '3900': {
-        'name': 'Residential Transitional Demand',
+        'name': 'Residential TOU Demand & Energy',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 4.085)
+            ('Evening', time(16, 0), time(21, 0), 2.367),
+            ('Overnight', time(21, 0), time(11, 0), 4.868),
+            ('Day', time(11, 0), time(16, 0), 0.476)
         ],
-        'rate': 4.085
+        'rate': {'Evening': 2.367, 'Overnight': 4.868, 'Day': 0.476}
     },
     '3700': {
         'name': 'Residential Demand',
@@ -198,9 +202,9 @@ tariffs_2025_26 = {
     '8500': {
         'name': 'Small Business Flat',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 10.359)
+            ('Anytime', time(0, 0), time(23, 59), 9.862)
         ],
-        'rate': 10.195
+        'rate': 9.862
     },
     '8900': {
         'name': 'Small 8900 TOU',
@@ -248,9 +252,9 @@ tariffs_2025_26 = {
     '6700': {
         'name': 'Large Business Energy',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 10.195)
+            ('Anytime', time(0, 0), time(23, 59), 9.944)
         ],
-        'rate': 10.195
+        'rate': 9.944
     },
     '7200': {
         'name': 'LV Demand Time-of-Use',
@@ -280,9 +284,9 @@ tariffs_2025_26 = {
     '8300': {
         'name': 'SAC Demand Small',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 0.01736)
+            ('Anytime', time(0, 0), time(23, 59), 2.814)
         ],
-        'rate': 1.799
+        'rate': 2.814
     },
     '94300': {
         # AER Consolidated stakeholder report 2025-26 (v5): peak 0.24736 $/kWh,
@@ -519,7 +523,7 @@ tariffs_2026_27 = {
 
 demand_charges_2025_26 = {
     '3700': { 'Peak': 8.998},
-    '3900': { 'Peak': 5.127},
+    '3900': { 'Peak': 7.000},  # Residential TOU Demand & Energy
     '3600': { 'Peak': 10.289},
     '3800': { 'Peak': 7.000},  # Small Business TOU Demand & Energy
     '6900': None,
@@ -533,7 +537,7 @@ demand_charges_2025_26 = {
         'Shoulder': 3.000
     },
     '8100': 15.773,
-    '8300': 15.704,
+    '8300': 13.427,  # Demand Small ($/kVA/month)
     '94300': None,  # Large TOU Energy (energy-only)
     '94000': None,  # Large Dynamic Flex Storage (energy-only outside events)
 }

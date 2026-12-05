@@ -43,6 +43,22 @@ class TestEnergex(unittest.TestCase):
                     energex.get_daily_fee(code, annual_usage=10000, interval_time=interval_time),
                     fee * 100, places=3)
 
+    def test_energy_rates_2025_26_match_aer(self):
+        # AER 2025-26 consolidated stakeholder report, c/kWh ex-GST; convert()
+        # adds GST. Weekday 2 Sep 2025; HH:05 lands in HH:00 after the 5-min shift.
+        cases = [('8400', 14, 8.918), ('8500', 14, 9.862), ('6700', 14, 9.944),
+                 ('8300', 14, 2.814), ('3900', 18, 2.367), ('3900', 12, 0.476),
+                 ('3900', 2, 4.868)]
+        for code, hour, rate in cases:
+            dt = datetime(2025, 9, 2, hour, 5, tzinfo=BRISBANE)
+            with self.subTest(code=code, hour=hour):
+                self.assertAlmostEqual(energex.convert(dt, code, 100.0), 10.0 + rate * 1.1, places=3)
+
+    def test_demand_charges_2025_26_match_aer(self):
+        dt = datetime(2025, 9, 2, 18, 0, tzinfo=BRISBANE)
+        self.assertAlmostEqual(energex.calculate_demand_fee('3900', 1.0, interval_time=dt), 7.000, places=6)
+        self.assertAlmostEqual(energex.calculate_demand_fee('8300', 1.0, interval_time=dt), 13.427, places=6)
+
     def test_get_daily_fee_2026_27(self):
         interval_time = datetime(2026, 9, 1, 12, 0, tzinfo=BRISBANE)
         self.assertAlmostEqual(energex.get_daily_fee('6900', 20000, interval_time=interval_time), 65.1, 3)
