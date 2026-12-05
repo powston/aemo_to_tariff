@@ -72,7 +72,7 @@ daily_fees_2025_26 = {
     '6900': 0.556,
     '8500': 0.739,
     '3600': 0.739,
-    '3800': 0.739,
+    '3800': 0.702,  # Small Business TOU Demand & Energy (AER 2025-26)
     '6000': {
         'band1': 0.739,
         'band2': 1.033,
@@ -81,7 +81,8 @@ daily_fees_2025_26 = {
         'band5': 1.888
     },
     '6800': {
-        'band1': 0.739,
+        # band1 per AER 2025-26 report; bands 2-5 are not in that report.
+        'band1': 0.977,
         'band2': 1.041,
         'band3': 1.343,
         'band4': 1.647,
@@ -168,11 +169,22 @@ tariffs_2025_26 = {
         'rate': 5.616
     },
     '3800': {
-        'name': 'Small Business Transitional Demand',
+        'name': 'Small Business TOU Demand & Energy',
+        # Business ToU windows per the Energex 2025-30 TSS (same as 7200):
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times. get_periods()/convert() use
+        # 'periods_weekend' on Saturday and Sunday.
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 6.558)
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Peak', time(17, 0), time(20, 0), 2.065),
+            ('Shoulder', time(13, 0), time(17, 0), 6.998),
+            ('Shoulder', time(20, 0), time(11, 0), 6.998),
         ],
-        'rate': 6.558
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Shoulder', time(13, 0), time(11, 0), 6.998),
+        ],
+        'rate': {'Peak': 2.065, 'Off-Peak': 0.476, 'Shoulder': 6.998}
     },
     '6000': {
         'name': 'Small Business Wide IFT',
@@ -213,16 +225,16 @@ tariffs_2025_26 = {
         # Shoulder all other times. get_periods()/convert() use
         # 'periods_weekend' on Saturday and Sunday.
         'periods': [
-            ('Off-Peak', time(11, 0), time(13, 0), 4.356),
-            ('Peak', time(17, 0), time(20, 0), 19.219),
-            ('Shoulder', time(13, 0), time(17, 0), 14.097),
-            ('Shoulder', time(20, 0), time(11, 0), 14.097),
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Peak', time(17, 0), time(20, 0), 25.065),
+            ('Shoulder', time(13, 0), time(17, 0), 6.998),
+            ('Shoulder', time(20, 0), time(11, 0), 6.998),
         ],
         'periods_weekend': [
-            ('Off-Peak', time(11, 0), time(13, 0), 4.356),
-            ('Shoulder', time(13, 0), time(11, 0), 14.097),
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Shoulder', time(13, 0), time(11, 0), 6.998),
         ],
-        'rate': {'Peak': 19.219, 'Off-Peak': 4.356, 'Shoulder': 14.097}
+        'rate': {'Peak': 25.065, 'Off-Peak': 0.476, 'Shoulder': 6.998}
     },
     '6600': {
         'name': 'Large Residential Energy',
@@ -507,7 +519,7 @@ demand_charges_2025_26 = {
     '3700': { 'Peak': 8.998},
     '3900': { 'Peak': 5.127},
     '3600': { 'Peak': 10.289},
-    '3800': { 'Peak': 4.975},
+    '3800': { 'Peak': 7.000},  # Small Business TOU Demand & Energy
     '6900': None,
     '8900': None,
     '8800': None,

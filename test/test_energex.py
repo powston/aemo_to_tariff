@@ -338,7 +338,8 @@ class TestSmallBusinessTouWindows(unittest.TestCase):
 
     # (peak, off-peak, shoulder) c/kWh ex-GST
     RATES = {
-        ('6800', 2025): (19.219, 4.356, 14.097),
+        ('6800', 2025): (25.065, 0.476, 6.998),
+        ('3800', 2025): (2.065, 0.476, 6.998),
         ('6800', 2026): (26.318, 1.627, 7.695),
         ('3800', 2026): (2.318, 1.627, 8.220),
         ('7200', 2025): (1.736, 0.476, 2.611),
@@ -392,17 +393,19 @@ class TestSmallBusinessTouWindows(unittest.TestCase):
                 with self.subTest(day=ymd, hour=hour):
                     self.assertAlmostEqual(energex.estimate_demand_fee(dt, '7200', 1.0), expected, places=6)
 
-    def test_3800_2025_26_energy_is_flat(self):
-        # 2025-26 3800 energy is a single anytime rate, so windows don't matter.
-        for ymd in (self.WEEKDAY_2025, self.WEEKEND_2025):
-            for hour in (18, 12, 14):
-                with self.subTest(day=ymd, hour=hour):
-                    self.assertAlmostEqual(self._price('3800', ymd, hour),
-                                           10.0 + 6.558 * 1.1, places=3)
+    def test_3800_2025_26(self):
+        self._check('3800', 2025, self.WEEKDAY_2025, self.WEEKEND_2025)
+
+    def test_daily_fees_2025_26(self):
+        # AER 2025-26 consolidated stakeholder report fixed charges, in c/day.
+        dt = datetime(*self.WEEKDAY_2025, 12, tzinfo=BRISBANE)
+        self.assertAlmostEqual(energex.get_daily_fee('3800', interval_time=dt), 70.2, places=3)
+        self.assertAlmostEqual(energex.get_daily_fee('6800', annual_usage=10000, interval_time=dt), 97.7, places=3)
 
     def test_get_periods_weekday_vs_weekend(self):
         for code, ymd_wd, ymd_we in (('6800', self.WEEKDAY_2025, self.WEEKEND_2025),
                                      ('6800', self.WEEKDAY_2026, self.WEEKEND_2026),
+                                     ('3800', self.WEEKDAY_2025, self.WEEKEND_2025),
                                      ('3800', self.WEEKDAY_2026, self.WEEKEND_2026),
                                      ('7200', self.WEEKDAY_2025, self.WEEKEND_2025),
                                      ('7200', self.WEEKDAY_2026, self.WEEKEND_2026)):
@@ -413,7 +416,7 @@ class TestSmallBusinessTouWindows(unittest.TestCase):
                 self.assertNotIn('Peak', [p[0] for p in we])
 
     def test_3800_demand_only_weekday_evening(self):
-        for weekday, weekend, rate in ((self.WEEKDAY_2025, self.WEEKEND_2025, 4.975),
+        for weekday, weekend, rate in ((self.WEEKDAY_2025, self.WEEKEND_2025, 7.000),
                                        (self.WEEKDAY_2026, self.WEEKEND_2026, 7.000)):
             cases = [
                 (weekday, 18, rate),
