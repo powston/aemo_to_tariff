@@ -43,8 +43,8 @@ def _is_weekend(interval_time: datetime) -> bool:
 
 
 # Tariffs whose demand charge is measured only in the weekday 17:00-20:00
-# window (Energex 2025-30 TSS, business tariffs).
-WEEKDAY_PEAK_DEMAND_TARIFFS = {'3800'}
+# window (Energex 2025-30 TSS, business tariffs); other times fall to Shoulder.
+WEEKDAY_PEAK_DEMAND_TARIFFS = {'3800', '7200'}
 
 
 def battery_tariffs(customer_type: str):
@@ -66,13 +66,15 @@ def battery_tariffs(customer_type: str):
 
 
 daily_fees_2025_26 = {
-    '8400': 0.556,
-    '3900': 0.556,
+    # Fixed charges in $/day from the AER 2025-26 consolidated stakeholder
+    # report. 3700, 3600, 6000, 6600 and 8100 are legacy codes not in that report.
+    '8400': 0.694,  # Residential Flat
+    '3900': 0.323,  # Residential TOU Demand & Energy
     '3700': 0.556,
-    '6900': 0.556,
-    '8500': 0.739,
+    '6900': 0.518,  # Residential Time of Use Energy
+    '8500': 0.929,  # Small Business Flat
     '3600': 0.739,
-    '3800': 0.739,
+    '3800': 0.702,  # Small Business TOU Demand & Energy (AER 2025-26)
     '6000': {
         'band1': 0.739,
         'band2': 1.033,
@@ -81,17 +83,18 @@ daily_fees_2025_26 = {
         'band5': 1.888
     },
     '6800': {
-        'band1': 0.739,
+        # band1 per AER 2025-26 report; bands 2-5 are not in that report.
+        'band1': 0.977,
         'band2': 1.041,
         'band3': 1.343,
         'band4': 1.647,
         'band5': 1.950
     },
     '6600': 5.273,
-    '6700': 5.273,
-    '7200': 7.665,
+    '6700': 7.603,  # Large Business Energy
+    '7200': 7.544,  # LV Demand Time-of-Use (AER 2025-26 consolidated stakeholder report)
     '8100': 37.740,
-    '8300': 5.273,
+    '8300': 7.603,  # Demand Small
     '94300': 7.544,  # Large TOU Energy (AER 2025-26 consolidated stakeholder report)
     '94000': 7.544,  # Large Dynamic Flex Storage (AER 2025-26 consolidated stakeholder report)
 }
@@ -130,19 +133,23 @@ daily_fees_2026_27 = {
 
 
 tariffs_2025_26 = {
+    # Network energy rates in c/kWh ex-GST; current codes are checked against the
+    # AER 2025-26 consolidated stakeholder report (Tariff schedule).
     '8400': {
         'name': 'Residential Flat',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 9.648)
+            ('Anytime', time(0, 0), time(23, 59), 8.918)
         ],
-        'rate': 9.648
+        'rate': 8.918
     },
     '3900': {
-        'name': 'Residential Transitional Demand',
+        'name': 'Residential TOU Demand & Energy',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 4.085)
+            ('Evening', time(16, 0), time(21, 0), 2.367),
+            ('Overnight', time(21, 0), time(11, 0), 4.868),
+            ('Day', time(11, 0), time(16, 0), 0.476)
         ],
-        'rate': 4.085
+        'rate': {'Evening': 2.367, 'Overnight': 4.868, 'Day': 0.476}
     },
     '3700': {
         'name': 'Residential Demand',
@@ -168,11 +175,22 @@ tariffs_2025_26 = {
         'rate': 5.616
     },
     '3800': {
-        'name': 'Small Business Transitional Demand',
+        'name': 'Small Business TOU Demand & Energy',
+        # Business ToU windows per the Energex 2025-30 TSS (same as 7200):
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times. get_periods()/convert() use
+        # 'periods_weekend' on Saturday and Sunday.
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 6.558)
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Peak', time(17, 0), time(20, 0), 2.065),
+            ('Shoulder', time(13, 0), time(17, 0), 6.998),
+            ('Shoulder', time(20, 0), time(11, 0), 6.998),
         ],
-        'rate': 6.558
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Shoulder', time(13, 0), time(11, 0), 6.998),
+        ],
+        'rate': {'Peak': 2.065, 'Off-Peak': 0.476, 'Shoulder': 6.998}
     },
     '6000': {
         'name': 'Small Business Wide IFT',
@@ -184,9 +202,9 @@ tariffs_2025_26 = {
     '8500': {
         'name': 'Small Business Flat',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 10.359)
+            ('Anytime', time(0, 0), time(23, 59), 9.862)
         ],
-        'rate': 10.195
+        'rate': 9.862
     },
     '8900': {
         'name': 'Small 8900 TOU',
@@ -213,16 +231,16 @@ tariffs_2025_26 = {
         # Shoulder all other times. get_periods()/convert() use
         # 'periods_weekend' on Saturday and Sunday.
         'periods': [
-            ('Off-Peak', time(11, 0), time(13, 0), 4.356),
-            ('Peak', time(17, 0), time(20, 0), 19.219),
-            ('Shoulder', time(13, 0), time(17, 0), 14.097),
-            ('Shoulder', time(20, 0), time(11, 0), 14.097),
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Peak', time(17, 0), time(20, 0), 25.065),
+            ('Shoulder', time(13, 0), time(17, 0), 6.998),
+            ('Shoulder', time(20, 0), time(11, 0), 6.998),
         ],
         'periods_weekend': [
-            ('Off-Peak', time(11, 0), time(13, 0), 4.356),
-            ('Shoulder', time(13, 0), time(11, 0), 14.097),
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Shoulder', time(13, 0), time(11, 0), 6.998),
         ],
-        'rate': {'Peak': 19.219, 'Off-Peak': 4.356, 'Shoulder': 14.097}
+        'rate': {'Peak': 25.065, 'Off-Peak': 0.476, 'Shoulder': 6.998}
     },
     '6600': {
         'name': 'Large Residential Energy',
@@ -234,21 +252,27 @@ tariffs_2025_26 = {
     '6700': {
         'name': 'Large Business Energy',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 10.195)
+            ('Anytime', time(0, 0), time(23, 59), 9.944)
         ],
-        'rate': 10.195
+        'rate': 9.944
     },
     '7200': {
         'name': 'LV Demand Time-of-Use',
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times (Energex 2025-30 TSS); weekends use
+        # 'periods_weekend'. AER 2025-26 report (ex-GST): peak 1.736,
+        # off-peak 0.476, shoulder 2.611 c/kWh.
         'periods': [
-            ('Off-Peak', time(11, 0), time(13, 0), 0.00476),
-            ('Peak', time(17, 0), time(20, 0), 0.01736),
-            ('Shoulder', time(20, 0), time(23, 59), 0.02611),
-            ('Shoulder', time(0, 0), time(10, 59), 0.02611),
-            ('Shoulder', time(13, 1), time(16, 59), 0.02611),
-            ('Shoulder', time(14, 0), time(16, 59), 0.02611)
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Peak', time(17, 0), time(20, 0), 1.736),
+            ('Shoulder', time(13, 0), time(17, 0), 2.611),
+            ('Shoulder', time(20, 0), time(11, 0), 2.611),
         ],
-        'rate': 2.484
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 0.476),
+            ('Shoulder', time(13, 0), time(11, 0), 2.611),
+        ],
+        'rate': 2.611
     },
     '8100': {
         'name': 'Demand Large',
@@ -260,9 +284,9 @@ tariffs_2025_26 = {
     '8300': {
         'name': 'SAC Demand Small',
         'periods': [
-            ('Anytime', time(0, 0), time(23, 59), 0.01736)
+            ('Anytime', time(0, 0), time(23, 59), 2.814)
         ],
-        'rate': 1.799
+        'rate': 2.814
     },
     '94300': {
         # AER Consolidated stakeholder report 2025-26 (v5): peak 0.24736 $/kWh,
@@ -416,13 +440,18 @@ tariffs_2026_27 = {
     },
     '7200': {
         'name': 'LV Demand Time-of-Use',
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times (Energex 2025-30 TSS); weekends use
+        # 'periods_weekend'.
         'periods': [
             ('Off-Peak', time(11, 0), time(13, 0), 1.627),
             ('Peak', time(17, 0), time(20, 0), 1.876),
-            ('Shoulder', time(20, 0), time(23, 59), 2.947),
-            ('Shoulder', time(0, 0), time(10, 59), 2.947),
-            ('Shoulder', time(13, 1), time(16, 59), 2.947),
-            ('Shoulder', time(14, 0), time(16, 59), 2.947)
+            ('Shoulder', time(13, 0), time(17, 0), 2.947),
+            ('Shoulder', time(20, 0), time(11, 0), 2.947),
+        ],
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 1.627),
+            ('Shoulder', time(13, 0), time(11, 0), 2.947),
         ],
         'rate': 2.947
     },
@@ -494,9 +523,9 @@ tariffs_2026_27 = {
 
 demand_charges_2025_26 = {
     '3700': { 'Peak': 8.998},
-    '3900': { 'Peak': 5.127},
+    '3900': { 'Peak': 7.000},  # Residential TOU Demand & Energy
     '3600': { 'Peak': 10.289},
-    '3800': { 'Peak': 4.975},
+    '3800': { 'Peak': 7.000},  # Small Business TOU Demand & Energy
     '6900': None,
     '8900': None,
     '8800': None,
@@ -508,7 +537,7 @@ demand_charges_2025_26 = {
         'Shoulder': 3.000
     },
     '8100': 15.773,
-    '8300': 15.704,
+    '8300': 13.427,  # Demand Small ($/kVA/month)
     '94300': None,  # Large TOU Energy (energy-only)
     '94000': None,  # Large Dynamic Flex Storage (energy-only outside events)
 }
