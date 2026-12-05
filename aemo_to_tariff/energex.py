@@ -90,7 +90,7 @@ daily_fees_2025_26 = {
     },
     '6600': 5.273,
     '6700': 5.273,
-    '7200': 7.665,
+    '7200': 7.544,  # LV Demand Time-of-Use (AER 2025-26 consolidated stakeholder report)
     '8100': 37.740,
     '8300': 5.273,
     '94300': 7.544,  # Large TOU Energy (AER 2025-26 consolidated stakeholder report)
