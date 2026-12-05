@@ -35,6 +35,18 @@ def _is_summer(interval_time: datetime) -> bool:
     return local_time.month in (11, 12, 1, 2, 3)
 
 
+def _is_weekend(interval_time: datetime) -> bool:
+    """Return True if the interval falls on a Saturday or Sunday (local time)."""
+    if interval_time.tzinfo is None:
+        interval_time = interval_time.replace(tzinfo=ZoneInfo(time_zone()))
+    return interval_time.astimezone(ZoneInfo(time_zone())).weekday() >= 5
+
+
+# Tariffs whose demand charge is measured only in the weekday 17:00-20:00
+# window (Energex 2025-30 TSS, business tariffs).
+WEEKDAY_PEAK_DEMAND_TARIFFS = {'3800'}
+
+
 def battery_tariffs(customer_type: str):
     """
     Get the battery tariff for a given customer type.
@@ -196,12 +208,21 @@ tariffs_2025_26 = {
     },
     '6800': {
         'name': 'Small Business ToU Energy',
+        # Business ToU windows per the Energex 2025-30 TSS (same as 7200):
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times. get_periods()/convert() use
+        # 'periods_weekend' on Saturday and Sunday.
         'periods': [
-            ('Day', time(11, 0), time(16, 0), 4.356),
-            ('Evening', time(16, 0), time(21, 0), 19.219),
-            ('Overnight', time(21, 0), time(11, 0), 14.097)
+            ('Off-Peak', time(11, 0), time(13, 0), 4.356),
+            ('Peak', time(17, 0), time(20, 0), 19.219),
+            ('Shoulder', time(13, 0), time(17, 0), 14.097),
+            ('Shoulder', time(20, 0), time(11, 0), 14.097),
         ],
-        'rate': {'Day': 4.356, 'Evening': 19.219, 'Overnight': 14.097}
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 4.356),
+            ('Shoulder', time(13, 0), time(11, 0), 14.097),
+        ],
+        'rate': {'Peak': 19.219, 'Off-Peak': 4.356, 'Shoulder': 14.097}
     },
     '6600': {
         'name': 'Large Residential Energy',
@@ -313,12 +334,21 @@ tariffs_2026_27 = {
     },
     '3800': {
         'name': 'Small Business TOU Demand & Energy',
+        # Business ToU windows per the Energex 2025-30 TSS (same as 7200):
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times. get_periods()/convert() use
+        # 'periods_weekend' on Saturday and Sunday.
         'periods': [
-            ('Evening', time(16, 0), time(21, 0), 2.318),
-            ('Overnight', time(21, 0), time(11, 0), 8.220),
-            ('Day', time(11, 0), time(16, 0), 1.627)
+            ('Off-Peak', time(11, 0), time(13, 0), 1.627),
+            ('Peak', time(17, 0), time(20, 0), 2.318),
+            ('Shoulder', time(13, 0), time(17, 0), 8.220),
+            ('Shoulder', time(20, 0), time(11, 0), 8.220),
         ],
-        'rate': {'Evening': 2.318, 'Overnight': 8.220, 'Day': 1.627}
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 1.627),
+            ('Shoulder', time(13, 0), time(11, 0), 8.220),
+        ],
+        'rate': {'Peak': 2.318, 'Off-Peak': 1.627, 'Shoulder': 8.220}
     },
     '6000': {
         'name': 'Small Business Wide IFT',
@@ -354,12 +384,21 @@ tariffs_2026_27 = {
     },
     '6800': {
         'name': 'Small Business ToU Energy',
+        # Business ToU windows per the Energex 2025-30 TSS (same as 7200):
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times. get_periods()/convert() use
+        # 'periods_weekend' on Saturday and Sunday.
         'periods': [
-            ('Day', time(11, 0), time(16, 0), 1.627),
-            ('Evening', time(16, 0), time(21, 0), 26.318),
-            ('Overnight', time(21, 0), time(11, 0), 7.695)
+            ('Off-Peak', time(11, 0), time(13, 0), 1.627),
+            ('Peak', time(17, 0), time(20, 0), 26.318),
+            ('Shoulder', time(13, 0), time(17, 0), 7.695),
+            ('Shoulder', time(20, 0), time(11, 0), 7.695),
         ],
-        'rate': {'Day': 1.627, 'Evening': 26.318, 'Overnight': 7.695}
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 1.627),
+            ('Shoulder', time(13, 0), time(11, 0), 7.695),
+        ],
+        'rate': {'Peak': 26.318, 'Off-Peak': 1.627, 'Shoulder': 7.695}
     },
     '6600': {
         'name': 'Large Residential Energy',
@@ -563,9 +602,13 @@ def estimate_demand_fee(interval_time: datetime, tariff_code: str, demand_kw: fl
         charge = charges[tariff_code]
     if charge is None:
         return 0.0  # Return 0 if the tariff doesn't have a demand charge
+    weekday_peak_only = tariff_code in WEEKDAY_PEAK_DEMAND_TARIFFS
     if isinstance(charge, dict):
         # Determine the time period
-        if 'Peak' in charge and time(17, 0) <= time_of_day < time(20, 0):
+        in_peak = time(17, 0) <= time_of_day < time(20, 0)
+        if weekday_peak_only and _is_weekend(interval_time):
+            in_peak = False
+        if 'Peak' in charge and in_peak:
             charge_per_kw_per_month = charge['Peak']
         elif 'Off-Peak' in charge and time(11, 0) <= time_of_day < time(13, 0):
             charge_per_kw_per_month = charge['Off-Peak']
@@ -588,7 +631,9 @@ def calculate_demand_fee(tariff_code: str, demand_kw: float, days: int = 30, tou
 
     Parameters:
     - tariff_code (str): The tariff code.
-    - demand_kw (float): The maximum demand in kW (or kVA for 7200, 8100 and 8300 tariffs).
+    - demand_kw (float): The maximum demand in kW (or kVA for 7200, 8100 and 8300 tariffs),
+      already measured over the tariff's demand window. For 3800 that is the
+      single highest 30-min kW in weekday 17:00-20:00 (see estimate_demand_fee).
     - days (int): The number of days for the billing period (default is 30).
     - interval_time (datetime, optional): Selects the price schedule. Defaults to now.
 
@@ -655,11 +700,18 @@ def get_periods(tariff_code: str, interval_time=None):
     if not tariff:
         raise ValueError(f"Unknown tariff code: {tariff_code}")
 
+    when = interval_time if interval_time is not None else datetime.now(ZoneInfo(time_zone()))
     if tariff.get('seasonal'):
-        when = interval_time if interval_time is not None else datetime.now(ZoneInfo(time_zone()))
         season = 'periods_summer' if _is_summer(when) else 'periods_non_summer'
         return tariff[season]
 
+    return _day_periods(tariff, when)
+
+
+def _day_periods(tariff: dict, when: datetime):
+    """Pick the weekday or weekend period list for tariffs that define both."""
+    if 'periods_weekend' in tariff and _is_weekend(when):
+        return tariff['periods_weekend']
     return tariff['periods']
 
 TWO_WAY_TARIFFS = ('96200', '96200X')
@@ -788,7 +840,7 @@ def convert(interval_datetime: datetime, tariff_code: str, rrp: float):
         return rrp_c_kwh * slope + intercept
 
     # Find the applicable period and rate
-    for period, start, end, rate in tariff['periods']:
+    for period, start, end, rate in _day_periods(tariff, interval_datetime):
         if start <= interval_time < end or (start > end and (interval_time >= start or interval_time < end)):
             total_price = rrp_c_kwh + rate * GST
             return total_price
