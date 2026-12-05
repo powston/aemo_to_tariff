@@ -323,3 +323,95 @@ class TestTwoWayTariff(unittest.TestCase):
         # Energy-only trial tariff must not fall back to the 3700 demand charge.
         interval_time = datetime(2026, 9, 1, 18, 0, tzinfo=BRISBANE)
         self.assertEqual(energex.estimate_demand_fee(interval_time, '96200', 5.0), 0.0)
+
+
+class TestSmallBusinessTouWindows(unittest.TestCase):
+    # Energex 2025-30 TSS (amended May 2026, Table 3 / "Business Tariffs"):
+    # business ToU tariffs 6800 and 3800 use the 7200 windows -- Off-Peak
+    # 11:00-13:00 every day, Peak 17:00-20:00 weekdays only, Shoulder all
+    # other times. 3800 demand is the highest 30-min kW in weekday 17:00-20:00.
+    # convert() shifts intervals back 5 minutes, so HH:05 lands in HH:00.
+    WEEKDAY_2025 = (2025, 8, 15)   # Friday
+    WEEKEND_2025 = (2025, 8, 16)   # Saturday
+    WEEKDAY_2026 = (2026, 8, 14)   # Friday
+    WEEKEND_2026 = (2026, 8, 15)   # Saturday
+
+    # (peak, off-peak, shoulder) c/kWh ex-GST
+    RATES = {
+        ('6800', 2025): (19.219, 4.356, 14.097),
+        ('6800', 2026): (26.318, 1.627, 7.695),
+        ('3800', 2026): (2.318, 1.627, 8.220),
+    }
+
+    def _price(self, code, ymd, hour):
+        dt = datetime(*ymd, hour, 5, tzinfo=BRISBANE)
+        return energex.convert(dt, code, 100.0)
+
+    def _check(self, code, year, weekday, weekend):
+        peak, offpeak, shoulder = self.RATES[(code, year)]
+        cases = [
+            (weekday, 18, peak),
+            (weekend, 18, shoulder),
+            (weekday, 12, offpeak),
+            (weekend, 12, offpeak),
+            (weekday, 14, shoulder),
+            (weekend, 14, shoulder),
+            (weekday, 16, shoulder),
+            (weekday, 20, shoulder),
+            (weekday, 22, shoulder),
+        ]
+        for ymd, hour, rate in cases:
+            with self.subTest(code=code, day=ymd, hour=hour):
+                self.assertAlmostEqual(self._price(code, ymd, hour),
+                                       10.0 + rate * 1.1, places=3)
+
+    def test_6800_2025_26(self):
+        self._check('6800', 2025, self.WEEKDAY_2025, self.WEEKEND_2025)
+
+    def test_6800_2026_27(self):
+        self._check('6800', 2026, self.WEEKDAY_2026, self.WEEKEND_2026)
+
+    def test_3800_2026_27(self):
+        self._check('3800', 2026, self.WEEKDAY_2026, self.WEEKEND_2026)
+
+    def test_3800_2025_26_energy_is_flat(self):
+        # 2025-26 3800 energy is a single anytime rate, so windows don't matter.
+        for ymd in (self.WEEKDAY_2025, self.WEEKEND_2025):
+            for hour in (18, 12, 14):
+                with self.subTest(day=ymd, hour=hour):
+                    self.assertAlmostEqual(self._price('3800', ymd, hour),
+                                           10.0 + 6.558 * 1.1, places=3)
+
+    def test_get_periods_weekday_vs_weekend(self):
+        for code, ymd_wd, ymd_we in (('6800', self.WEEKDAY_2025, self.WEEKEND_2025),
+                                     ('6800', self.WEEKDAY_2026, self.WEEKEND_2026),
+                                     ('3800', self.WEEKDAY_2026, self.WEEKEND_2026)):
+            wd = energex.get_periods(code, datetime(*ymd_wd, 12, tzinfo=BRISBANE))
+            we = energex.get_periods(code, datetime(*ymd_we, 12, tzinfo=BRISBANE))
+            with self.subTest(code=code, year=ymd_wd[0]):
+                self.assertIn('Peak', [p[0] for p in wd])
+                self.assertNotIn('Peak', [p[0] for p in we])
+
+    def test_3800_demand_only_weekday_evening(self):
+        for weekday, weekend, rate in ((self.WEEKDAY_2025, self.WEEKEND_2025, 4.975),
+                                       (self.WEEKDAY_2026, self.WEEKEND_2026, 7.000)):
+            cases = [
+                (weekday, 18, rate),
+                (weekend, 18, 0.0),
+                (weekday, 12, 0.0),
+                (weekday, 14, 0.0),
+                (weekday, 16, 0.0),
+                (weekday, 20, 0.0),
+            ]
+            for ymd, hour, expected in cases:
+                dt = datetime(*ymd, hour, 0, tzinfo=BRISBANE)
+                with self.subTest(day=ymd, hour=hour):
+                    self.assertAlmostEqual(
+                        energex.estimate_demand_fee(dt, '3800', 10.0),
+                        expected * 10.0, places=6)
+
+    def test_3800_monthly_demand_fee_2026_27(self):
+        dt = datetime(*self.WEEKDAY_2026, 18, tzinfo=BRISBANE)
+        self.assertAlmostEqual(
+            energex.calculate_demand_fee('3800', 10.0, days=30, interval_time=dt),
+            70.0, places=6)
