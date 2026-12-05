@@ -43,8 +43,8 @@ def _is_weekend(interval_time: datetime) -> bool:
 
 
 # Tariffs whose demand charge is measured only in the weekday 17:00-20:00
-# window (Energex 2025-30 TSS, business tariffs).
-WEEKDAY_PEAK_DEMAND_TARIFFS = {'3800'}
+# window (Energex 2025-30 TSS, business tariffs); other times fall to Shoulder.
+WEEKDAY_PEAK_DEMAND_TARIFFS = {'3800', '7200'}
 
 
 def battery_tariffs(customer_type: str):
@@ -240,13 +240,18 @@ tariffs_2025_26 = {
     },
     '7200': {
         'name': 'LV Demand Time-of-Use',
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times (Energex 2025-30 TSS); weekends use
+        # 'periods_weekend'.
         'periods': [
             ('Off-Peak', time(11, 0), time(13, 0), 0.00476),
             ('Peak', time(17, 0), time(20, 0), 0.01736),
-            ('Shoulder', time(20, 0), time(23, 59), 0.02611),
-            ('Shoulder', time(0, 0), time(10, 59), 0.02611),
-            ('Shoulder', time(13, 1), time(16, 59), 0.02611),
-            ('Shoulder', time(14, 0), time(16, 59), 0.02611)
+            ('Shoulder', time(13, 0), time(17, 0), 0.02611),
+            ('Shoulder', time(20, 0), time(11, 0), 0.02611),
+        ],
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 0.00476),
+            ('Shoulder', time(13, 0), time(11, 0), 0.02611),
         ],
         'rate': 2.484
     },
@@ -416,13 +421,18 @@ tariffs_2026_27 = {
     },
     '7200': {
         'name': 'LV Demand Time-of-Use',
+        # Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only,
+        # Shoulder all other times (Energex 2025-30 TSS); weekends use
+        # 'periods_weekend'.
         'periods': [
             ('Off-Peak', time(11, 0), time(13, 0), 1.627),
             ('Peak', time(17, 0), time(20, 0), 1.876),
-            ('Shoulder', time(20, 0), time(23, 59), 2.947),
-            ('Shoulder', time(0, 0), time(10, 59), 2.947),
-            ('Shoulder', time(13, 1), time(16, 59), 2.947),
-            ('Shoulder', time(14, 0), time(16, 59), 2.947)
+            ('Shoulder', time(13, 0), time(17, 0), 2.947),
+            ('Shoulder', time(20, 0), time(11, 0), 2.947),
+        ],
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), 1.627),
+            ('Shoulder', time(13, 0), time(11, 0), 2.947),
         ],
         'rate': 2.947
     },
