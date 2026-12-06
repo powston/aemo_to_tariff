@@ -58,14 +58,17 @@ feed_in_tariffs_2025_26 = {
     'BLNBEX1': {
         'name': 'LV Residential Business Solar Export',
         'periods': [
-            ('Peak', time(16, 0), time(20, 0), 12.0871),
-            ('Off Peak', time(0, 0), time(10, 0), -0.8172)
+            ('Peak', time(17, 0), time(20, 0), 12.0871),
+            ('Solar Soaker', time(10, 0), time(15, 0), -0.8172)
         ]
     }
 }
 
 # AER 2026–27: residential export rebate 11.7212 c/kWh (peak), export
 # consumption >7.5 kWh +0.8277 c/kWh (solar soak); business rebate 12.2425.
+# BLNBEX1 has the same windows as BLNREX2: settled LocalVolts prices (Nov-Dec 2026)
+# carry the rebate 17:00-20:00 and the solar-soak charge 10:00-15:00, and nothing
+# overnight.
 feed_in_tariffs_2026_27 = {
     'BLNREX2': {
         'name': 'LV Residential Solar Export',
@@ -77,8 +80,8 @@ feed_in_tariffs_2026_27 = {
     'BLNBEX1': {
         'name': 'LV Residential Business Solar Export',
         'periods': [
-            ('Peak', time(16, 0), time(20, 0), 12.2425),
-            ('Off Peak', time(0, 0), time(10, 0), -0.8277)
+            ('Peak', time(17, 0), time(20, 0), 12.2425),
+            ('Solar Soaker', time(10, 0), time(15, 0), -0.8277)
         ]
     }
 }
