@@ -85,7 +85,8 @@ tariffs_2025_26 = {
             ('Peak', time(15, 0), time(21, 0), 34.8921),
             ('Off-peak', time(0, 0), time(23, 59), 5.7619)
         ],
-        'peak_months': [11, 12, 1, 2, 3, 6, 7, 8]
+        'peak_months': [11, 12, 1, 2, 3, 6, 7, 8],
+        'weekday_peak_only': True
     },
     'EA305': {
         'name': 'Small Business LV',
@@ -129,7 +130,8 @@ tariffs_2026_27 = {
             ('Peak', time(15, 0), time(21, 0), 39.7570),
             ('Off-peak', time(0, 0), time(23, 59), 5.8997)
         ],
-        'peak_months': [11, 12, 1, 2, 3, 6, 7, 8]
+        'peak_months': [11, 12, 1, 2, 3, 6, 7, 8],
+        'weekday_peak_only': True
     },
     'EA305': {
         'name': 'Small Business LV',
@@ -228,10 +230,17 @@ def convert(interval_datetime: datetime, tariff_code: str, rrp: float):
     # restricts it to certain months.
     peak_months = tariff.get('peak_months')
     is_peak_month = peak_months is None or current_month in peak_months
+    # Small-business ToU (EA225) peaks on weekdays only: on Saturday and Sunday
+    # the whole day is off-peak. Settled LocalVolts EA225 prices (Nov-Dec 2026)
+    # carry the peak rate 15:00-21:00 Mon-Fri and the off-peak rate all weekend.
+    # The weekday is taken from the local date of the interval START. Public
+    # holidays are not handled (none of the network modules model them).
+    is_weekend = interval_datetime.astimezone(ZoneInfo(time_zone())).weekday() >= 5
+    peak_applies = is_peak_month and not (tariff.get('weekday_peak_only') and is_weekend)
 
     for period_name, start, end, rate in tariff['periods']:
-        if period_name == 'Peak' and not is_peak_month:
-            continue  # Skip peak period if not in peak months
+        if period_name == 'Peak' and not peak_applies:
+            continue  # Skip peak outside peak months (and on weekends for weekday-only peaks)
 
         if start <= end:
             if start <= interval_time < end:

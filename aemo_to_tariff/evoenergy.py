@@ -1,9 +1,24 @@
 # aemo_to_tariff/evoenergy.py
-from datetime import time, datetime, timedelta
+from datetime import time, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 def time_zone():
     return 'Australia/ACT'
+
+
+# Evoenergy's Schedule of Electricity Network Charges states every charge window
+# as "Charge applicability (times in AEST)", so the windows do not move with
+# daylight saving: the 017 07:00 AEST peak start is 08:00 on the Canberra wall
+# clock from October to April. Settled LocalVolts 017/018 prices (Dec 2026) sit
+# exactly one hour after the published windows, which confirms this. Windows (and
+# the month used for seasonal gating) are evaluated on a fixed UTC+10 clock.
+AEST = timezone(timedelta(hours=10), 'AEST')
+
+
+def _standard_time(interval_start: datetime) -> datetime:
+    """Interval start on the AEST (no daylight saving) clock the tariff windows use."""
+    return interval_start.astimezone(AEST)
+
 
 # AER-approved prices change at the start of each financial year (1 July).
 # 2026–27 prices apply from 1 July 2026; before that, 2025–26 applies.
@@ -179,23 +194,19 @@ tariffs_2026_27 = {
         'fixed_daily_charge': 39.331,
         'peak_months': [11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     },
-    # 018 carries the same energy rates as 017 (it did in 2025-26 too, differing
-    # only on the metering charge), so it takes the same correction. Inferred by
-    # parity -- unlike 017 there is no settled-data reconciliation behind it.
+    # 018 (XMC): Evoenergy's 2026-27 schedule lists the same energy rates and
+    # windows as 017, including Peak. Settled LocalVolts prices for the one 018
+    # site we hold (Dec 2026) show NO peak: 07:00-09:00 and 17:00-21:00 AEST bill
+    # at the off-peak rate every day, while solar soak and off-peak match 017 to
+    # the cent. This table follows what is billed; revisit if a second 018 site
+    # or a winter interval shows a peak.
     '018': {
         'name': 'New Residential TOU Network XMC',
         'periods': [
-            ('Peak', time(7, 0), time(9, 0), 19.084),
-            ('Peak', time(17, 0), time(21, 0), 19.084),
-            ('Off-peak', time(7, 0), time(9, 0), 7.386),
-            ('Off-peak', time(17, 0), time(21, 0), 7.386),
             ('Solar Soak', time(11, 0), time(15, 0), 4.814),
-            ('Off-peak', time(21, 0), time(7, 0), 7.386),
-            ('Off-peak', time(9, 0), time(11, 0), 7.386),
-            ('Off-peak', time(15, 0), time(17, 0), 7.386)
+            ('Off-peak', time(15, 0), time(11, 0), 7.386),
         ],
         'fixed_daily_charge': 39.331,
-        'peak_months': [11, 12, 1, 2, 3, 6, 7, 8]
     },
     '026': {
         'name': 'Residential Demand',
@@ -331,9 +342,12 @@ def convert(interval_datetime: datetime, tariff_code: str, rrp: float):
     Returns:
     - float: The price in c/kWh.
     """
+    # interval_datetime is the interval END; price the interval by its start,
+    # on the AEST clock the tariff windows are defined in.
     interval_datetime = interval_datetime - timedelta(minutes=5)
-    interval_time = interval_datetime.astimezone(ZoneInfo(time_zone())).time()
-    current_month = interval_datetime.month
+    standard = _standard_time(interval_datetime)
+    interval_time = standard.time()
+    current_month = standard.month
 
     rrp_c_kwh = rrp / 10
     tariff = get_tariffs(interval_datetime)[tariff_code]
@@ -376,7 +390,8 @@ def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: f
     - float: The total feed-in price in c/kWh.
     """
     interval_datetime = interval_datetime - timedelta(minutes=5)
-    interval_time = interval_datetime.astimezone(ZoneInfo(time_zone())).time()
+    standard = _standard_time(interval_datetime)
+    interval_time = standard.time()
     rrp_c_kwh = rrp / 10
     feed_in_tariffs = get_feed_in_tariffs(interval_datetime)
 
@@ -384,7 +399,7 @@ def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: f
     if not feed_in_tariff:
         return rrp_c_kwh
 
-    current_month = interval_datetime.month
+    current_month = standard.month
     peak_months = feed_in_tariff.get('peak_months')
     is_peak_month = peak_months is None or current_month in peak_months
 

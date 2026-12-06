@@ -29,6 +29,47 @@ def _use_2026_prices(interval_time=None) -> bool:
     return interval_time >= PRICE_TRANSITION_DATE
 
 
+def _is_weekend(interval_time: datetime) -> bool:
+    """Return True if the interval falls on a Saturday or Sunday (local time)."""
+    if interval_time.tzinfo is None:
+        interval_time = interval_time.replace(tzinfo=ZoneInfo(time_zone()))
+    return interval_time.astimezone(ZoneInfo(time_zone())).weekday() >= 5
+
+
+def _day_periods(tariff: dict, when: datetime):
+    """Pick the weekday or weekend period list for tariffs that define both."""
+    if 'periods_weekend' in tariff and _is_weekend(when):
+        return tariff['periods_weekend']
+    return tariff['periods']
+
+
+def _business_tou(name: str, peak: float, off_peak: float, shoulder: float) -> dict:
+    """Small-business ToU energy windows, the same as Energex's business ToU
+    tariffs (6800/3800, Energy Queensland 2025-30 TSS); the AER 2026-27 report
+    gives only the rates (Volume Peak / Off-peak / Shoulder). Off-Peak 11:00-13:00 every day, Peak 17:00-20:00 weekdays only, Shoulder at
+    all other times (13:00-17:00 and 20:00-11:00 on weekdays; everything outside
+    11:00-13:00 on weekends). Unlike the residential ToU tariffs, there is no
+    16:00-21:00 every-day peak and the low rate stops at 13:00.
+
+    Confirmed against settled LocalVolts prices for two EBTOUET1 sites
+    (22 Nov-5 Dec 2026): residual 0.000 c/kWh after fitting the spot multiplier
+    and retail fee, against 6.8-7.0 c/kWh with the residential windows."""
+    return {
+        'name': name,
+        'periods': [
+            ('Off-Peak', time(11, 0), time(13, 0), off_peak),
+            ('Peak', time(17, 0), time(20, 0), peak),
+            ('Shoulder', time(13, 0), time(17, 0), shoulder),
+            ('Shoulder', time(20, 0), time(11, 0), shoulder),
+        ],
+        'periods_weekend': [
+            ('Off-Peak', time(11, 0), time(13, 0), off_peak),
+            ('Shoulder', time(13, 0), time(11, 0), shoulder),
+        ],
+        'rate': {'Off-Peak': off_peak, 'Peak': peak, 'Shoulder': shoulder},
+    }
+
+
 def battery_tariffs(customer_type: str):
     """
     Get the battery tariff for a given customer type.
@@ -166,60 +207,12 @@ tariffs_2026_27 = {
         ],
         'rate': {'Off-Peak': 0.277, 'Peak': 0.447, 'Shoulder': 3.983}
     },
-    'EBTOUET1': {
-        'name': 'East Small Business TOU Energy',
-        'periods': [
-            ('Off-Peak', time(11, 0), time(16, 0), 1.470),
-            ('Peak', time(16, 0), time(21, 0), 25.594),
-            ('Shoulder', time(21, 0), time(11, 0), 6.971)
-        ],
-        'rate': {'Off-Peak': 1.470, 'Peak': 25.594, 'Shoulder': 6.971}
-    },
-    'WBTOUET1': {
-        'name': 'West Small Business TOU Energy',
-        'periods': [
-            ('Off-Peak', time(11, 0), time(16, 0), 1.470),
-            ('Peak', time(16, 0), time(21, 0), 25.594),
-            ('Shoulder', time(21, 0), time(11, 0), 6.971)
-        ],
-        'rate': {'Off-Peak': 1.470, 'Peak': 25.594, 'Shoulder': 6.971}
-    },
-    'MBTOUET4': {
-        'name': 'Mt Isa Small Business TOU Energy',
-        'periods': [
-            ('Off-Peak', time(11, 0), time(16, 0), 1.470),
-            ('Peak', time(16, 0), time(21, 0), 24.384),
-            ('Shoulder', time(21, 0), time(11, 0), 5.761)
-        ],
-        'rate': {'Off-Peak': 1.470, 'Peak': 24.384, 'Shoulder': 5.761}
-    },
-    'EBTDEMT1': {
-        'name': 'East Small Business TOU Demand & Energy',
-        'periods': [
-            ('Off-Peak', time(11, 0), time(16, 0), 1.470),
-            ('Peak', time(16, 0), time(21, 0), 1.594),
-            ('Shoulder', time(21, 0), time(11, 0), 7.496)
-        ],
-        'rate': {'Off-Peak': 1.470, 'Peak': 1.594, 'Shoulder': 7.496}
-    },
-    'WBTDEMT1': {
-        'name': 'West Small Business TOU Demand & Energy',
-        'periods': [
-            ('Off-Peak', time(11, 0), time(16, 0), 1.470),
-            ('Peak', time(16, 0), time(21, 0), 1.594),
-            ('Shoulder', time(21, 0), time(11, 0), 7.496)
-        ],
-        'rate': {'Off-Peak': 1.470, 'Peak': 1.594, 'Shoulder': 7.496}
-    },
-    'MBTDEMT4': {
-        'name': 'Mt Isa Small Business TOU Demand & Energy',
-        'periods': [
-            ('Off-Peak', time(11, 0), time(16, 0), 1.470),
-            ('Peak', time(16, 0), time(21, 0), 0.384),
-            ('Shoulder', time(21, 0), time(11, 0), 6.286)
-        ],
-        'rate': {'Off-Peak': 1.470, 'Peak': 0.384, 'Shoulder': 6.286}
-    },
+    'EBTOUET1': _business_tou('East Small Business TOU Energy', peak=25.594, off_peak=1.470, shoulder=6.971),
+    'WBTOUET1': _business_tou('West Small Business TOU Energy', peak=25.594, off_peak=1.470, shoulder=6.971),
+    'MBTOUET4': _business_tou('Mt Isa Small Business TOU Energy', peak=24.384, off_peak=1.470, shoulder=5.761),
+    'EBTDEMT1': _business_tou('East Small Business TOU Demand & Energy', peak=1.594, off_peak=1.470, shoulder=7.496),
+    'WBTDEMT1': _business_tou('West Small Business TOU Demand & Energy', peak=1.594, off_peak=1.470, shoulder=7.496),
+    'MBTDEMT4': _business_tou('Mt Isa Small Business TOU Demand & Energy', peak=0.384, off_peak=1.470, shoulder=6.286),
     '6900': {
         'name': 'Residential Time of Use Energy',
         'periods': [
@@ -421,7 +414,12 @@ def get_periods(tariff_code: str, interval_time=None):
     if not tariff:
         raise ValueError(f"Unknown tariff code: {tariff_code}")
 
-    return tariff['periods']
+    # Without an interval, return the weekday windows: callers such as
+    # Powston's tariff_hours derive a site's standing peak/soak hours from
+    # this, and the answer must not depend on the day it is called.
+    if interval_time is None:
+        return tariff['periods']
+    return _day_periods(tariff, interval_time)
 
 def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: float):
     """
@@ -462,8 +460,9 @@ def convert(interval_datetime: datetime, tariff_code: str, rrp: float):
         # Handle unknown tariff codes
         tariff = tariffs.get('ERTOUET1')  # Default to ERTOUET1 if unknown
 
-    # Find the applicable period and rate
-    for period, start, end, rate in tariff['periods']:
+    # Find the applicable period and rate. Business ToU tariffs have no peak on
+    # weekends; the day is taken from the interval start (local time).
+    for period, start, end, rate in _day_periods(tariff, interval_datetime):
         if start <= interval_time < end or (start > end and (interval_time >= start or interval_time < end)):
             total_price = rrp_c_kwh + rate * GST
             return total_price

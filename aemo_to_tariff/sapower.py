@@ -232,11 +232,17 @@ tariffs_2025_26 = {
     },
     'SBELE': {
         'name': 'Small Business Electrify',
+        # Shoulder is a weekday (business-day) window only; see
+        # WEEKDAY_ONLY_PERIODS. The AER schedule has Peak/Shoulder/Off-Peak
+        # usage columns for SBELE and no Solar Sponge rate, so 10:00-16:00,
+        # 21:00-07:00 and weekend 07:00-10:00 & 16:00-17:00 are all Off-peak.
         'periods': [
             ('Peak', time(17, 0), time(21, 0), None, 34.83),
+            ('Shoulder', time(7, 0), time(10, 0), None, 17.96),
             ('Shoulder', time(16, 0), time(17, 0), None, 17.96),
-            ('Shoulder', time(21, 0), time(10, 0), None, 17.96),
-            ('Solar Sponge', time(10, 0), time(16, 0), None, 10.26)
+            # One wrapping row (after Peak and Shoulder, which match first) so
+            # every period has a start and end for callers of get_periods().
+            ('Off-peak', time(21, 0), time(17, 0), None, 10.26),
         ]
     },
     'B2R': {
@@ -339,11 +345,17 @@ tariffs_2026_27 = {
     },
     'SBELE': {
         'name': 'Small Business Electrify',
+        # Shoulder is a weekday (business-day) window only; see
+        # WEEKDAY_ONLY_PERIODS. The AER schedule has Peak/Shoulder/Off-Peak
+        # usage columns for SBELE and no Solar Sponge rate, so 10:00-16:00,
+        # 21:00-07:00 and weekend 07:00-10:00 & 16:00-17:00 are all Off-peak.
         'periods': [
             ('Peak', time(17, 0), time(21, 0), None, 36.36),
+            ('Shoulder', time(7, 0), time(10, 0), None, 18.75),
             ('Shoulder', time(16, 0), time(17, 0), None, 18.75),
-            ('Shoulder', time(21, 0), time(10, 0), None, 18.75),
-            ('Solar Sponge', time(10, 0), time(16, 0), None, 10.72)
+            # One wrapping row (after Peak and Shoulder, which match first) so
+            # every period has a start and end for callers of get_periods().
+            ('Off-peak', time(21, 0), time(17, 0), None, 10.72),
         ]
     },
     'B2R': {
@@ -494,12 +506,46 @@ def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: f
 
     return rrp_c_kwh
 
+
+# Import periods that apply Monday-Friday only (local date of the interval
+# start). Settled LocalVolts SBELE prices (two meters, meter:3a5fb194eb03 and
+# meter:7e0ad7fd9a44; Nov-Dec 2026; see test/SOURCES.md) charge
+# the Shoulder rate on weekdays 07:00-10:00 and 16:00-17:00 only; on weekends
+# those hours fall to Off-peak. Public holidays are not handled (no holiday in
+# the evidence window), the same limitation as victoria/essential.
+WEEKDAY_ONLY_PERIODS = {
+    'SBELE': frozenset({'Shoulder'}),
+}
+
+# NEM time (AEST, no daylight saving). See _before_nem_midnight().
+NEM_TIME_ZONE = ZoneInfo('Australia/Brisbane')
+
+
+def _before_nem_midnight(local_dt: datetime) -> bool:
+    """True when an interval starts after local midnight but before NEM midnight.
+
+    Settled LocalVolts RTOU prices (one meter, meter:9a74152b72de, every day 22 Nov-5 Dec 2026, at
+    5-minute resolution) keep the evening Peak (published 16:00-24:00) until
+    00:30 ACDT, i.e. 00:00 AEST: intervals starting 00:00-00:25 ACDT settle at
+    Peak and 00:30 onwards at Off-peak, while the 06:00, 10:00 and 16:00
+    boundaries fall exactly on local wall-clock time. So a window that ends at
+    midnight ends at the later of local and NEM midnight. Only true during
+    daylight saving (ACDT is AEST + 30 min); in standard time (ACST is AEST - 30
+    min) local midnight already comes later, so the published 24:00 end holds
+    there -- no settled winter data has tested that half yet.
+    """
+    return local_dt.astimezone(NEM_TIME_ZONE).date() < local_dt.date()
+
+
 def convert(interval_datetime: datetime, tariff_code: str, rrp: float):
     """
     Convert RRP from $/MWh to c/kWh for SA Power Networks.
     """
     interval_datetime = interval_datetime - timedelta(minutes=5)
-    interval_time = interval_datetime.astimezone(ZoneInfo(time_zone())).time()
+    local_dt = interval_datetime.astimezone(ZoneInfo(time_zone()))
+    interval_time = local_dt.time()
+    weekday_only = WEEKDAY_ONLY_PERIODS.get(tariff_code, frozenset())
+    is_weekend = local_dt.weekday() >= 5
     _logger.debug("Interval Time: %s -> %s Tariff Code: %s RRP: %s", interval_datetime, interval_time, tariff_code, rrp)
     rrp_c_kwh = rrp / 10
 
@@ -521,7 +567,11 @@ def convert(interval_datetime: datetime, tariff_code: str, rrp: float):
             if months and current_month not in months:
                 continue
             default_tariff = rrp_c_kwh + rate * GST
-        elif start <= interval_time < end or (start > end and (interval_time >= start or interval_time < end)):
+        elif is_weekend and period in weekday_only:
+            continue
+        elif (start <= interval_time < end
+              or (start > end and (interval_time >= start or interval_time < end))
+              or (end == time(0, 0) and _before_nem_midnight(local_dt))):
             _logger.debug("Checking period: %s Start: %s End: %s Months: %s Rate: %s", period, start, end, months, rate)
             _logger.debug("Current month: %s Interval time: %s", current_month, interval_time)
             if months and current_month not in months:

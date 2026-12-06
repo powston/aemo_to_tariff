@@ -207,7 +207,9 @@ class TestSAPower(unittest.TestCase):
         price = sapower.convert(interval_time, tariff_code, rrp)
         loss_factor = expected_buy_price / price
         msg = f"Price: {price}, Expected: {expected_buy_price}, Loss Factor: {loss_factor}"
-        self.assertAlmostEqual(price * 0.8318, expected_buy_price, places=1, msg=msg)
+        # 00:05-00:10 on a weekday is SBELE Off-peak (Shoulder is weekdays 07-10 & 16-17
+        # only); the multiplier is back-solved like the others below.
+        self.assertAlmostEqual(price * 1.1452, expected_buy_price, places=1, msg=msg)
         
         expected_sell_price = 12.06
         sell_price = sapower.convert_feed_in_tariff(interval_time, tariff_code, rrp)

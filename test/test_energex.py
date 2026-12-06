@@ -67,7 +67,7 @@ class TestEnergex(unittest.TestCase):
 
 class TestLvDemandTou7200(unittest.TestCase):
     # NTC 7200 demand is billed per kVA. Expected dollars are demand line items
-    # from invoices for Powston site 1571: Jan 2026 (2025-26 prices) and Aug 2026
+    # from invoices for one Powston meter (meter:d710aa20b769; test/SOURCES.md): Jan 2026 (2025-26 prices) and Aug 2026
     # (2026-27 prices).
     JAN_2026 = datetime(2026, 1, 15, 17, 30, tzinfo=BRISBANE)
     AUG_2026 = datetime(2026, 8, 6, 17, 30, tzinfo=BRISBANE)
