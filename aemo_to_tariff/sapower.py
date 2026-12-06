@@ -451,6 +451,16 @@ def get_periods(tariff_code: str, interval_time=None):
 
     return tariff['periods']
 
+
+# GEN2028: the South Australian Solar Feed-in Scheme's 44 c/kWh premium feed-in
+# tariff, paid through SA Power Networks on every exported kWh at all hours until
+# the scheme closes on 30 September 2028. Settled LocalVolts prices (Nov-Dec 2026)
+# are spot x loss factor + 44.00 c in every interval.
+PREMIUM_FEED_IN = {
+    'GEN2028': (44.0, datetime(2028, 10, 1, tzinfo=ZoneInfo('Australia/Adelaide'))),
+}
+
+
 def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: float):
     """
     Convert RRP from $/MWh to c/kWh for SA Power Networks.
@@ -459,6 +469,12 @@ def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: f
     local_dt = interval_datetime.astimezone(ZoneInfo(time_zone()))
     interval_time = local_dt.time()
     rrp_c_kwh = rrp / 10
+
+    premium = PREMIUM_FEED_IN.get(tariff_code)
+    if premium is not None:
+        credit, scheme_end = premium
+        return rrp_c_kwh + credit if interval_datetime < scheme_end else rrp_c_kwh
+
     feed_in_tariffs = get_feed_in_tariffs(interval_datetime)
 
     feed_in_tariff = feed_in_tariffs.get(tariff_code)

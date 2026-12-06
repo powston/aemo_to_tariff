@@ -197,7 +197,11 @@ def get_periods(tariff_code: str, interval_time=None):
     return tariff['periods']
 
 def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: float):
-    interval_time = interval_datetime.astimezone(ZoneInfo(time_zone()))
+    # interval_datetime is the interval END (AEMO/NEM12 label), as in convert().
+    # The export windows are wall-clock ranges of the interval START: the interval
+    # ending 10:00 is outside the 10:00-15:00 charge, the one ending 21:00 is inside
+    # the 16:00-21:00 reward. Settled LocalVolts and Amber EA029 prices agree.
+    interval_time = (interval_datetime - timedelta(minutes=5)).astimezone(ZoneInfo(time_zone()))
     rrp_c_kwh = rrp / 10
     if tariff_code in ['EA029']:
         if interval_time.hour >= 16 and interval_time.hour < 21:
