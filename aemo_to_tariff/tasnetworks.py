@@ -1,9 +1,31 @@
 # aemo_to_tariff/tasnetworks.py
-from datetime import time, datetime, timedelta
+from datetime import time, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 def time_zone():
     return 'Australia/Hobart'
+
+
+# TasNetworks defines every time-of-use window in Australian Eastern Standard
+# Time ("Time periods (AEST)" in the 2024-2029 residential tariff fact sheet), so
+# the windows do not move with daylight saving: a 07:00 AEST peak start is 08:00
+# on the Hobart wall clock from October to April. Settled LocalVolts TAS94/TAS97
+# prices (Dec 2026) sit exactly one hour later than the published windows, which
+# confirms this. Windows are therefore evaluated on a fixed UTC+10 clock.
+AEST = timezone(timedelta(hours=10), 'AEST')
+
+# GST on the network component. The AER tariff schedule is ex-GST; settled
+# LocalVolts prices carry the network rate GST-inclusive (TAS94 peak/shoulder/
+# off-peak steps of 18.80/9.87 c/kWh = 1.1 x 17.096/8.973). Not applied to
+# convert_feed_in_tariff -- export credits do not carry GST. Same convention as
+# ausgrid/endeavour/energex/ergon/essential/sapower.
+GST = 1.1
+
+
+def _standard_time(interval_start: datetime) -> datetime:
+    """Interval start on the AEST (no daylight saving) clock the tariff windows use."""
+    return interval_start.astimezone(AEST)
+
 
 # AER-approved prices change at the start of each financial year (1 July).
 # 2026–27 prices apply from 1 July 2026; before that, 2025–26 applies.
@@ -36,45 +58,51 @@ def battery_tariffs(customer_type: str):
         raise ValueError("Invalid customer type. Must be 'Residential' or 'Business'.")
 
 
+# Windows (AEST, see above) from the TasNetworks 2024-2029 fact sheets:
+#   TAS93/TAS87: Peak weekdays 07:00-10:00 & 16:00-21:00; Off-peak all other
+#     times, including all weekend.
+#   TAS97: Peak weekdays 07:00-10:00 & 16:00-22:00; Super off-peak 00:00-04:00
+#     every day; Off-peak all other times.
+#   TAS94 (from 1 July 2024): Peak weekdays 07:00-10:00 & 16:00-21:00; Shoulder
+#     weekdays 10:00-16:00; Off-peak all other times, including all weekend.
+# Periods are evaluated in order; names in 'weekday_only' are skipped on
+# Saturday/Sunday. The last period is the catch-all (see convert()).
 tariffs_2025_26 = {
     'TAS93': {
         'name': 'Residential time of use consumption',
+        'weekday_only': ('Peak',),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 17.229),
             ('Peak', time(16, 0), time(21, 0), 17.229),
-            ('Off-peak', time(21, 0), time(7, 0), 3.618),
-            ('Off-peak', time(10, 0), time(16, 0), 3.618),
+            ('Off-peak', time(0, 0), time(23, 59), 3.618),
         ]
     },
     'TAS87': {
         'name': 'Residential time of use demand',
+        'weekday_only': ('Peak',),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 30.133),
             ('Peak', time(16, 0), time(21, 0), 30.133),
-            ('Off-peak', time(21, 0), time(7, 0), 10.034),
-            ('Off-peak', time(10, 0), time(16, 0), 10.034),
+            ('Off-peak', time(0, 0), time(23, 59), 10.034),
         ]
     },
     'TAS97': {
         'name': 'Residential time of use CER',
+        'weekday_only': ('Peak',),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 18.090),
-            ('Peak', time(16, 0), time(21, 0), 18.090),
-            ('Off-peak', time(21, 0), time(7, 0), 2.714),
-            ('Off-peak', time(10, 0), time(16, 0), 2.714),
-            ('Super off-peak', time(10, 0), time(16, 0), 0.090),
+            ('Peak', time(16, 0), time(22, 0), 18.090),
+            ('Super off-peak', time(0, 0), time(4, 0), 0.090),
+            ('Off-peak', time(0, 0), time(23, 59), 2.714),
         ]
     },
     'TAS94': {
         'name': 'Small business time of use consumption',
-        # TasNetworks default TOU: Peak is weekdays 07:00-10:00 & 16:00-21:00,
-        # Shoulder is weekends 07:00-22:00, Off-peak all other times. convert()
-        # skips Peak on weekends and Shoulder on weekdays; the Off-peak entry
-        # spans the day and acts as the catch-all.
+        'weekday_only': ('Peak', 'Shoulder'),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 16.784),
             ('Peak', time(16, 0), time(21, 0), 16.784),
-            ('Shoulder', time(7, 0), time(22, 0), 9.886),
+            ('Shoulder', time(10, 0), time(16, 0), 9.886),
             ('Off-peak', time(0, 0), time(23, 59), 2.426),
         ]
     },
@@ -88,43 +116,44 @@ tariffs_2025_26 = {
 }
 
 # AER 2026–27 consolidated stakeholder report (8 May 2026).
+# Rates: AER 2026-27 consolidated stakeholder report (20 May 2026), Tariff
+# schedule rows TAS93/TAS87/TAS97/TAS94 (ex-GST). Windows as for 2025-26.
 tariffs_2026_27 = {
     'TAS93': {
         'name': 'Residential time of use consumption',
+        'weekday_only': ('Peak',),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 19.860),
             ('Peak', time(16, 0), time(21, 0), 19.860),
-            ('Off-peak', time(21, 0), time(7, 0), 4.369),
-            ('Off-peak', time(10, 0), time(16, 0), 4.369),
+            ('Off-peak', time(0, 0), time(23, 59), 4.369),
         ]
     },
     'TAS87': {
         'name': 'Residential time of use demand',
+        'weekday_only': ('Peak',),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 34.772),
             ('Peak', time(16, 0), time(21, 0), 34.772),
-            ('Off-peak', time(21, 0), time(7, 0), 11.579),
-            ('Off-peak', time(10, 0), time(16, 0), 11.579),
+            ('Off-peak', time(0, 0), time(23, 59), 11.579),
         ]
     },
     'TAS97': {
         'name': 'Residential time of use CER',
+        'weekday_only': ('Peak',),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 20.853),
-            ('Peak', time(16, 0), time(21, 0), 20.853),
-            ('Off-peak', time(21, 0), time(7, 0), 3.128),
-            ('Off-peak', time(10, 0), time(16, 0), 3.128),
-            ('Super off-peak', time(10, 0), time(16, 0), 0.104),
+            ('Peak', time(16, 0), time(22, 0), 20.853),
+            ('Super off-peak', time(0, 0), time(4, 0), 0.104),
+            ('Off-peak', time(0, 0), time(23, 59), 3.128),
         ]
     },
     'TAS94': {
         'name': 'Small business time of use consumption',
-        # Peak weekdays 07:00-10:00 & 16:00-21:00; Shoulder weekends 07:00-22:00;
-        # Off-peak all other times (see convert() for the day-of-week gating).
+        'weekday_only': ('Peak', 'Shoulder'),
         'periods': [
             ('Peak', time(7, 0), time(10, 0), 19.766),
             ('Peak', time(16, 0), time(21, 0), 19.766),
-            ('Shoulder', time(7, 0), time(22, 0), 11.643),
+            ('Shoulder', time(10, 0), time(16, 0), 11.643),
             ('Off-peak', time(0, 0), time(23, 59), 2.670),
         ]
     },
@@ -258,35 +287,34 @@ def convert_feed_in_tariff(interval_datetime: datetime, tariff_code: str, rrp: f
 def convert(interval_datetime: datetime, tariff_code: str, rrp: float):
     """
     Convert RRP from $/MWh to c/kWh for TasNetworks.
+
+    ``interval_datetime`` is the interval END (NEM convention); the interval is
+    priced by its start, on the AEST clock the tariff windows are defined in.
     """
-    interval_datetime = interval_datetime - timedelta(minutes=5)
-    interval_time = interval_datetime.astimezone(ZoneInfo(time_zone())).time()
+    interval_start = interval_datetime - timedelta(minutes=5)
+    standard = _standard_time(interval_start)
+    interval_time = standard.time()
     rrp_c_kwh = rrp / 10
 
-    tariff = get_tariffs(interval_datetime).get(tariff_code)
+    tariff = get_tariffs(interval_start).get(tariff_code)
     if not tariff:
         # Handle unknown tariff codes
         slope = 1.037869032618134
         intercept = 5.586606750833143
         return rrp_c_kwh * slope + intercept
 
-    # TAS94 splits by day type: Peak applies on weekdays only, Shoulder on
-    # weekends only. Skip the period that doesn't apply so the Off-peak entry
-    # (which spans the whole day) governs the remaining hours.
-    is_weekend = interval_datetime.weekday() >= 5
+    weekday_only = tariff.get('weekday_only', ())
+    is_weekend = standard.weekday() >= 5
 
-    # Find the applicable period and rate
     for period, start, end, rate in tariff['periods']:
-        if tariff_code == 'TAS94':
-            if period == 'Peak' and is_weekend:
-                continue
-            if period == 'Shoulder' and not is_weekend:
-                continue
+        if is_weekend and period in weekday_only:
+            continue
         if start <= interval_time < end or (start > end and (interval_time >= start or interval_time < end)):
-            return rrp_c_kwh + rate
+            return rrp_c_kwh + rate * GST
 
-    # If no period is found, use the default rate (first rate in the list)
-    return rrp_c_kwh + tariff['periods'][0][3]
+    # Nothing matched (only possible in the minute the 00:00-23:59 catch-all
+    # leaves open): use the last period, which is the catch-all.
+    return rrp_c_kwh + tariff['periods'][-1][3] * GST
 
 
 def calculate_demand_fee(tariff_code: str, demand_kw: float, peak_demand_kw: float = None, days: int = 30, interval_time=None):

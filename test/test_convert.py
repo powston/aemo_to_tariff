@@ -197,12 +197,13 @@ class TestTariffConversions(unittest.TestCase):
 
     def test_tasnetworks_tariff_93(self):
         # Peak
+        # Network rate is GST-inclusive: 17.229 x 1.1.
         interval_time = datetime.strptime('2024-07-05 18:00+09:30', '%Y-%m-%d %H:%M%z')
-        self.assertAlmostEqual(spot_to_tariff(interval_time, 'tasnetworks', 'TAS93', 100), 28.148, 2)
+        self.assertAlmostEqual(spot_to_tariff(interval_time, 'tasnetworks', 'TAS93', 100), 29.871, 2)
 
         # Off-peak
         interval_time = datetime.strptime('2024-07-05 02:00+09:30', '%Y-%m-%d %H:%M%z')
-        self.assertAlmostEqual(spot_to_tariff(interval_time, 'tasnetworks', 'TAS93', 100), 14.537, 2)
+        self.assertAlmostEqual(spot_to_tariff(interval_time, 'tasnetworks', 'TAS93', 100), 14.899, 2)
 
     def test_get_periods_threads_interval_time(self):
         # Package-level get_periods must pass interval_time through so

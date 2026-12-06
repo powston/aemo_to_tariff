@@ -19,8 +19,13 @@ class TestEvoenergy(unittest.TestCase):
         rrp = 119.63
         expected_price = 17.46672
         price = evoenergy.convert(interval_time, tariff_code, rrp)
-        loss_factor = expected_price / price
-        self.assertAlmostEqual(price * 0.96, expected_price, places=1)
+        # Evoenergy windows are AEST: the interval starting 15:50 AEDT is 14:50
+        # AEST, inside 017's 11:00-15:00 Solar Soak. This was pinned as Off-peak
+        # with a 0.96 fudge factor (a multiplier below 1 is not a plausible loss
+        # factor); priced as Solar Soak the implied multiplier is ~1.12, in line
+        # with the k = 1.14 fitted on settled 017 data.
+        self.assertAlmostEqual(price, rrp / 10 + 3.261 * 1.1, places=6)
+        self.assertAlmostEqual(expected_price / price, 1.12, places=2)
 
     def test_noon_evoenergy_april(self):
         interval_time = datetime(2025, 4, 30, 12, 00, tzinfo=ZoneInfo('Australia/Sydney'))

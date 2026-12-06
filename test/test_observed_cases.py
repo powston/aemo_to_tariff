@@ -1,5 +1,6 @@
 """
 Regression tests built from real Powston site decisions on 2026-07-09 (AEST winter).
+Sites are identified by anonymous meter tags (test/SOURCES.md).
 
 Each case is one production interval for a distinct network/tariff pair, taken from
 ``inverter_action_values`` (what production actually computed), with LocalVolts
@@ -45,41 +46,41 @@ SELL = 'sell'
 
 # network, tariff, interval, rrp, dlf, expected_c_kwh, lv_observed, direction, market, window
 OBSERVED_CASES = [
-    # --- ausgrid: import EA025 / export EA029 -- site 478 (market 2.0)
+    # --- ausgrid: import EA025 / export EA029 -- meter:e95f53c44959 (market 2.0)
     Case('ausgrid', 'EA025', '2026-07-09T09:00:00+10:00', 52.0, 1.1, 11.7008, 13.1, BUY, 2.0, 'Off-peak'),
     Case('ausgrid', 'EA025', '2026-07-09T18:00:00+10:00', 176.4, 1.1, 55.4709, 57.2, BUY, 2.0, 'Peak'),
     Case('ausgrid', 'EA029', '2026-07-09T12:30:00+10:00', 73.0, 1, 6.07, 6.2, SELL, 2.0, 'Day(09-16)'),
     Case('ausgrid', 'EA029', '2026-07-09T18:30:00+10:00', 160.9, 1, 19.94, 20.5, SELL, 2.0, 'Evening(16-21)'),
     Case('ausgrid', 'EA029', '2026-07-09T06:00:00+10:00', 115.4, 1, 11.54, 11.9, SELL, 2.0, 'Overnight(21-09)'),
-    # --- endeavour: import N71 / export N61 -- site 169 (market 2.0)
+    # --- endeavour: import N71 / export N61 -- meter:73b8f4ffcb27 (market 2.0)
     Case('endeavour', 'N71', '2026-07-09T18:00:00+10:00', 176.4, 1.1, 36.4274, 38.9, BUY, 2.0, 'High-season Peak'),
     Case('endeavour', 'N71', '2026-07-09T08:00:00+10:00', 89.1, 1.1, 22.8593, 24.8, BUY, 2.0, 'Off Peak'),
     Case('endeavour', 'N71', '2026-07-09T12:00:00+10:00', 78.6, 1.1, 13.7682, 15.6, BUY, 2.0, 'Solar Soak'),
     Case('endeavour', 'N61', '2026-07-09T12:30:00+10:00', 73.0, 1, 5.44, 7.8, SELL, 2.0, 'Day(09-16)'),
     Case('endeavour', 'N61', '2026-07-09T18:30:00+10:00', 160.9, 1, 19.5602, 20.8, SELL, 2.0, 'Evening(16-21)'),
     Case('endeavour', 'N61', '2026-07-09T06:00:00+10:00', 115.4, 1, 11.54, 12.4, SELL, 2.0, 'Overnight(21-09)'),
-    # --- energex: import 6900 / export 9800 -- site 485 (market 4.25)
+    # --- energex: import 6900 / export 9800 -- meter:ed0cf94142db (market 4.25)
     Case('energex', '6900', '2026-07-09T13:30:00+10:00', 69.0, 1.1, 8.1843, 9.4, BUY, 4.25, 'Day'),
     Case('energex', '6900', '2026-07-09T18:30:00+10:00', 118.1, 1.1, 34.6774, 36.1, BUY, 4.25, 'Evening'),
     Case('energex', '6900', '2026-07-09T07:00:00+10:00', 101.6, 1.1, 18.024, 19.4, BUY, 4.25, 'Overnight'),
     Case('energex', '9800', '2026-07-09T12:30:00+10:00', 63.3, 1, 6.33, 6.7, SELL, 4.25, 'Day(09-16)'),
     Case('energex', '9800', '2026-07-09T18:30:00+10:00', 118.1, 1, 11.81, 12.6, SELL, 4.25, 'Evening(16-21)'),
     Case('energex', '9800', '2026-07-09T06:00:00+10:00', 102.8, 1, 10.28, 10.9, SELL, 4.25, 'Overnight(21-09)'),
-    # --- energex: import 6970 / export 9870 -- site 98 (market 2.0)
+    # --- energex: import 6970 / export 9870 -- meter:14069220abe7 (market 2.0)
     Case('energex', '6970', '2026-07-09T13:30:00+10:00', 69.0, 1.1, 8.1843, 9.4, BUY, 2.0, 'Day'),
     Case('energex', '6970', '2026-07-09T18:30:00+10:00', 118.1, 1.1, 34.6774, 36.1, BUY, 2.0, 'Evening'),
     Case('energex', '6970', '2026-07-09T07:00:00+10:00', 101.6, 1.1, 18.024, 19.4, BUY, 2.0, 'Overnight'),
     Case('energex', '9870', '2026-07-09T12:30:00+10:00', 61.4, 1, 6.14, 6.7, SELL, 2.0, 'Day(09-16)'),
     Case('energex', '9870', '2026-07-09T18:30:00+10:00', 118.1, 1, 11.81, 12.6, SELL, 2.0, 'Evening(16-21)'),
     Case('energex', '9870', '2026-07-09T06:00:00+10:00', 102.8, 1, 10.28, 10.9, SELL, 2.0, 'Overnight(21-09)'),
-    # --- ergon: import ERTOUET1 / export NVG2 -- site 528 (market 2.0, no LocalVolts)
+    # --- ergon: import ERTOUET1 / export NVG2 -- meter:c6ed3bb581e1 (market 2.0, no LocalVolts)
     Case('ergon', 'ERTOUET1', '2026-07-09T12:25:00+10:00', 61.4, 1.1, 7.1627, None, BUY, 2.0, 'Day(09-16)'),
     Case('ergon', 'ERTOUET1', '2026-07-09T19:05:00+10:00', 120.7, 1.1, 33.7072, None, BUY, 2.0, 'Evening(16-21)'),
     Case('ergon', 'ERTOUET1', '2026-07-09T06:30:00+10:00', 107.7, 1.1, 17.4447, None, BUY, 2.0, 'Overnight(21-09)'),
     Case('ergon', 'NVG2', '2026-07-09T12:25:00+10:00', 61.4, 1, 6.14, None, SELL, 2.0, 'Day(09-16)'),
     Case('ergon', 'NVG2', '2026-07-09T19:05:00+10:00', 120.7, 1, 12.07, None, SELL, 2.0, 'Evening(16-21)'),
     Case('ergon', 'NVG2', '2026-07-09T06:30:00+10:00', 107.7, 1, 10.77, None, SELL, 2.0, 'Overnight(21-09)'),
-    # --- essential: import BLNRSS2 / export BLNREX2 -- site 223 (market 2.0)
+    # --- essential: import BLNRSS2 / export BLNREX2 -- meter:f22d19472330 (market 2.0)
     Case('essential', 'BLNRSS2', '2026-07-09T10:00:00+10:00', 70.7, 1.1, 27.649, 27.2, BUY, 2.0, 'Off-Peak'),
     Case('essential', 'BLNRSS2', '2026-07-09T17:00:00+10:00', 185.8, 1.1, 40.505, 38.9, BUY, 2.0, 'Peak'),
     Case('essential', 'BLNREX2', '2026-07-09T12:30:00+10:00', 73.0, 1, 6.4723, 5.9, SELL, 2.0, 'Day(09-16)'),
@@ -96,14 +97,14 @@ OBSERVED_CASES = [
     Case('evoenergy', '1999', '2026-07-09T12:30:00+10:00', 73.0, 1, 7.3, 7.6, SELL, 2.0, 'Day(09-16)'),
     Case('evoenergy', '1999', '2026-07-09T18:30:00+10:00', 160.9, 1, 16.09, 16.7, SELL, 2.0, 'Evening(16-21)'),
     Case('evoenergy', '1999', '2026-07-09T06:00:00+10:00', 115.4, 1, 11.54, 12.0, SELL, 2.0, 'Overnight(21-09)'),
-    # --- powercor: import PRDS / export GENR13 -- site 128 (market 4.25, Amber -- no LocalVolts)
+    # --- powercor: import PRDS / export GENR13 -- meter:1ebb689d4e3e (market 4.25, Amber -- no LocalVolts)
     Case('powercor', 'PRDS', '2026-07-09T12:30:00+10:00', 101.0, 1.3, 13.3322, None, BUY, 4.25, 'Day'),
     Case('powercor', 'PRDS', '2026-07-09T07:00:00+10:00', 239.1, 1.3, 38.5617, None, BUY, 4.25, 'Off-peak'),
     Case('powercor', 'PRDS', '2026-07-09T18:30:00+10:00', 164.7, 1.3, 41.3507, None, BUY, 4.25, 'Peak'),
     Case('powercor', 'GENR13', '2026-07-09T12:30:00+10:00', 101.0, 1, 10.1, None, SELL, 4.25, 'Day(09-16)'),
     Case('powercor', 'GENR13', '2026-07-09T18:30:00+10:00', 164.7, 1, 16.47, None, SELL, 4.25, 'Evening(16-21)'),
     Case('powercor', 'GENR13', '2026-07-09T06:00:00+10:00', 123.9, 1, 12.39, None, SELL, 4.25, 'Overnight(21-09)'),
-    # --- sapn: import RESELE / export RESELEX -- site 76 (market 2.0)
+    # --- sapn: import RESELE / export RESELEX -- meter:919065f1b810 (market 2.0)
     Case('sapn', 'RESELE', '2026-07-09T19:00:00+09:30', 143.0, 1.1678, 56.5677, 58.2, BUY, 2.0, 'Peak'),
     Case('sapn', 'RESELE', '2026-07-09T06:30:00+09:30', 215.0, 1.1678, 37.2424, 39.2, BUY, 2.0, 'Shoulder'),
     Case('sapn', 'RESELE', '2026-07-09T13:00:00+09:30', 138.0, 1.1678, 19.8948, 21.5, BUY, 2.0, 'Solar Sponge'),
@@ -111,13 +112,14 @@ OBSERVED_CASES = [
     # Peak export credit is gated to SA summer, so this winter interval is uncredited.
     Case('sapn', 'RESELEX', '2026-07-09T18:30:00+09:30', 176.1, 1, 17.61, 19.8, SELL, 2.0, 'Evening(16-21)'),
     Case('sapn', 'RESELEX', '2026-07-09T05:30:00+09:30', 129.8, 1, 12.98, 14.6, SELL, 2.0, 'Overnight(21-09)'),
-    # --- tasnetworks: import TAS94 / export TASX5I -- site 116 (market 2.0)
-    # TAS94 Peak is weekdays 07-10 & 16-21 only; 2026-07-09 is a Thursday, so
-    # both intervals below fall in Off-peak (2.670). The 04:30 case then lands on
-    # the LV actual (13.43 + 2 market = 15.4). The 14:30 LV of 22.7 reflects a
-    # settled spot well above the decision-time rrp here, so it is not reconciled.
-    Case('tasnetworks', 'TAS94', '2026-07-09T14:30:00+10:00', 75.1, 1.1, 11.0582, 22.7, BUY, 2.0, 'Off-peak (weekday midday)'),
-    Case('tasnetworks', 'TAS94', '2026-07-09T04:30:00+10:00', 96.3, 1.1, 13.4261, 15.4, BUY, 2.0, 'Off-peak (weekday overnight)'),
+    # --- tasnetworks: import TAS94 / export TASX5I -- meter:033a2eb24018 (market 2.0)
+    # TAS94 (AEST windows): Peak weekdays 07-10 & 16-21, Shoulder weekdays 10-16,
+    # Off-peak otherwise; network rate GST-inclusive. 2026-07-09 is a Thursday, so
+    # 14:30 is Shoulder (11.643 x 1.1) -- which is what the LV actual shows
+    # (21.20 + 2 market = 23.2 vs 22.7; it was mis-priced as Off-peak at 11.06) --
+    # and 04:30 is Off-peak (2.670 x 1.1; 15.7 vs LV 15.4).
+    Case('tasnetworks', 'TAS94', '2026-07-09T14:30:00+10:00', 75.1, 1.1, 21.1955, 22.7, BUY, 2.0, 'Shoulder (weekday midday)'),
+    Case('tasnetworks', 'TAS94', '2026-07-09T04:30:00+10:00', 96.3, 1.1, 13.6931, 15.4, BUY, 2.0, 'Off-peak (weekday overnight)'),
     Case('tasnetworks', 'TASX5I', '2026-07-09T12:30:00+10:00', 96.2, 1, 9.62, 10.5, SELL, 2.0, 'Day(09-16)'),
     Case('tasnetworks', 'TASX5I', '2026-07-09T18:30:00+10:00', 147.6, 1, 14.76, 16.2, SELL, 2.0, 'Evening(16-21)'),
     Case('tasnetworks', 'TASX5I', '2026-07-09T06:00:00+10:00', 112.2, 1, 11.22, 12.3, SELL, 2.0, 'Overnight(21-09)'),
